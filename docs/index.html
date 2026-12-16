@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="hi"><head><meta charset="utf-8"><title>Stock Scanner</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e5f73"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg">
+<style>
+:root{--bg:#e9eff1;--panel:#fff;--ink:#10222c;--mute:#5b6d76;--line:#d3dde1;--up:#0b8a5c;--dn:#c8431a;--acc:#0e5f73;--warn:#b7791f;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0d171c;--panel:#142229;--ink:#e3edf0;--mute:#8aa0a9;--line:#24383f;--up:#2fd08e;--dn:#ff7a4d;--acc:#4cc3dc;--warn:#e6b450}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{padding:14px 14px 4px;max-width:1280px;margin:auto}h1{margin:0;font-size:22px;font-weight:800}
+.sub{color:var(--mute);font-size:13px}.mood{margin:8px 0 0;padding:8px 10px;border-left:4px solid var(--acc);background:var(--panel);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+button,input{font:inherit;border-radius:6px;border:1px solid var(--line);padding:6px 12px;background:var(--panel);color:var(--ink)}
+button.on{background:var(--acc);color:#fff;border-color:var(--acc)}button:focus-visible,input:focus-visible{outline:2px solid var(--warn)}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:12px;max-width:1280px;margin:auto;padding:10px 14px 30px}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
+.card{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 6px;border-bottom:1px solid var(--line);cursor:pointer}
+.card:hover,.card.sel{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.nm{font-weight:800}.BUY{color:var(--up)}.SELL{color:var(--dn)}
+.tag{display:inline-block;padding:0 8px;border:1px solid currentColor;border-radius:99px;font-size:12px;font-weight:700;margin-left:6px}
+.q{font-size:12px;color:var(--mute)}.q.g{color:var(--up);font-weight:700}
+.lv{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.lv div{border:1px solid var(--line);border-radius:6px;padding:6px 8px}.lv small{display:block;color:var(--mute)}.lv b{font-size:17px}
+canvas{width:100%;height:340px;display:block}ul{list-style:none;padding:0;margin:6px 0}li{padding:2px 0}
+.note{color:var(--mute);font-size:13px}.empty{color:var(--mute);padding:26px 8px;text-align:center}
+.back{display:none;margin-bottom:8px}@media(max-width:860px){.back{display:inline-block}main.d #lw{display:none}main:not(.d) #det{display:none}}
+@media(max-width:520px){.lv{grid-template-columns:repeat(2,1fr)}}
+</style></head><body>
+<header><h1>Aaj ke Stocks</h1><div class="sub" id="up">Load ho raha hai...</div><div class="mood" id="mood" hidden></div>
+<div class="bar"><button data-f="ALL" class="on">Sab</button><button data-f="BUY">BUY</button><button data-f="SELL">SELL</button><button data-f="GOOD">Bharosemand</button><button data-f="NSE">NSE</button><button data-f="BSE">BSE</button><input id="s" type="search" placeholder="Stock dhundo" aria-label="Stock dhundo"></div></header>
+<main id="m"><section class="box" id="lw"><div id="list"></div></section><section class="box" id="det"><div class="empty">Stock par tap karo, chart aur levels yahan aayenge.</div></section></main>
+<script>
+const $=s=>document.querySelector(s),f2=v=>v.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+let D=null,flt="ALL",sel=null;
+fetch("data.json?"+Date.now()).then(r=>r.json()).then(j=>{D=j;const m=j.meta;let age=0;
+const p=m.updated.match(/(\d+)-(\d+)-(\d+)/);if(p)age=(Date.now()-new Date(+p[3],p[2]-1,+p[1]))/864e5;
+$("#up").textContent="Aakhri update: "+m.updated+" · "+m.scanned+" stocks scan hue"+(m.bse!=null?" (NSE "+m.nse+", BSE "+m.bse+")":"")+(age>4?" · DHYAN: data purana hai":"");
+if(m.market){$("#mood").hidden=false;$("#mood").textContent=m.market}render()}).catch(()=>{$("#list").innerHTML='<div class="empty">data.json nahi mila. GitHub mein Actions tab se "Daily scan" ek baar Run karo.</div>';$("#up").textContent=""});
+function rows(){const q=$("#s").value.trim().toUpperCase();return D.stocks.filter(s=>(flt=="ALL"||s.sig==flt||s.ex==flt||(flt=="GOOD"&&s.q=="Bharosemand"))&&s.name.includes(q))}
+function render(){const r=rows();$("#list").innerHTML=r.length?r.map(s=>`<div class="card ${sel==s.name?"sel":""}" data-n="${s.name}"><div><span class="nm">${s.name}</span><span class="tag ${s.sig}">${s.sig}</span><span class="q"> ${s.ex||""}</span></div><div>Entry <b>${f2(s.e)}</b></div><div class="q ${s.q=="Bharosemand"?"g":""}">${s.q} · ${s.bt.n?s.bt.win.toFixed(0)+"% jeet ("+s.bt.n+" trades)":"backtest nahi"}</div><div class="q">SL ${f2(s.sl)} · T1 ${f2(s.t1)}</div></div>`).join(""):'<div class="empty">Koi stock nahi mila.</div>';
+document.querySelectorAll(".card").forEach(c=>c.onclick=()=>{sel=c.dataset.n;$("#m").classList.add("d");render();detail();scrollTo(0,0)})}
+document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{flt=b.dataset.f;document.querySelectorAll("[data-f]").forEach(x=>x.classList.toggle("on",x==b));render()});
+$("#s").oninput=()=>D&&render();
+function detail(){const s=D.stocks.find(x=>x.name==sel);if(!s)return;const b=s.bars[s.bars.length-1];
+$("#det").innerHTML=`<button class="back" id="bk">← List</button><h2 style="margin:0;font-size:20px">${s.name} <span class="note">${s.ex||""}</span> <span class="tag ${s.sig}">${s.sig}</span></h2><div class="note">Aakhri close ${f2(b[4])} · ${b[0]} · Score ${s.score}/6</div><canvas id="cv"></canvas>
+<div class="lv"><div><small>Entry</small><b>${f2(s.e)}</b></div><div><small>Stop loss</small><b style="color:var(--dn)">${f2(s.sl)}</b></div><div><small>Target 1 (1:2)</small><b style="color:var(--up)">${f2(s.t1)}</b></div><div><small>Target 2 (1:3)</small><b style="color:var(--up)">${f2(s.t2)}</b></div></div>
+<b>Kyun ${s.sig=="BUY"?"BUY":"SELL"}:</b><ul>${s.pass.map(x=>"<li>✅ "+x+"</li>").join("")}${s.fail.map(x=>'<li class="note">❌ '+x+" (nahi mila)</li>").join("")}</ul>
+<b>Backtest (isi rule se pichhle 3 saal):</b><p style="margin:4px 0">${s.bt.n} trades, ${s.bt.win.toFixed(0)}% jeete, average ${s.bt.avg}R per trade (brokerage ke baad). Bharosa: <b>${s.q}</b>.${s.bt.n<10?" Trades bahut kam hain, is par bharosa mat karo.":""}</p>
+<p class="note">Entry ka matlab aaj ke close ke aas-paas; kal ke open par gap ho to levels dobara dekho. Stop loss = 1.5 × ATR. Ye educational tool hai, SEBI-registered advice nahi. Koi signal 100% nahi hota; ek trade mein capital ka 1-2% se zyada risk mat lo.</p>`;
+$("#bk").onclick=()=>$("#m").classList.remove("d");chart(s)}
+function chart(s){const cv=$("#cv"),d=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*d;cv.height=H*d;const x=cv.getContext("2d");x.scale(d,d);const cs=getComputedStyle(document.documentElement),C=n=>cs.getPropertyValue(n).trim();
+const B=s.bars,N=B.length;let lo=Math.min(s.sl,s.t2,...B.map(b=>b[3])),hi=Math.max(s.sl,s.t2,...B.map(b=>b[2]));const pr=64,ph=H*.78,y=v=>8+(hi-v)/(hi-lo)*(ph-8),bw=(W-pr)/N,vm=Math.max(...B.map(b=>b[5]))||1;x.font="11px system-ui";
+B.forEach((b,i)=>{const cx=i*bw+bw/2,u=b[4]>=b[1];x.fillStyle=x.strokeStyle=u?C("--up"):C("--dn");x.beginPath();x.moveTo(cx,y(b[2]));x.lineTo(cx,y(b[3]));x.stroke();x.fillRect(cx-bw*.35,y(Math.max(b[1],b[4])),bw*.7,Math.max(1,Math.abs(y(b[1])-y(b[4]))));x.globalAlpha=.35;x.fillRect(cx-bw*.35,H-b[5]/vm*H*.17,bw*.7,b[5]/vm*H*.17);x.globalAlpha=1});
+[[6,"#e0a100"],[7,C("--acc")],[8,C("--mute")]].forEach(([k,col])=>{x.strokeStyle=col;x.lineWidth=1.4;x.beginPath();B.forEach((b,i)=>i?x.lineTo(i*bw+bw/2,y(b[k])):x.moveTo(bw/2,y(b[k])));x.stroke()});x.lineWidth=1;
+x.fillStyle=C("--mute");x.fillText("EMA20 (peela)  EMA50 (neela)  EMA200 (grey)",6,H*.78+14);
+[["Entry",s.e,C("--ink")],["SL",s.sl,C("--dn")],["T1",s.t1,C("--up")],["T2",s.t2,C("--up")]].forEach(([n,v,col])=>{x.strokeStyle=x.fillStyle=col;x.setLineDash([5,4]);x.beginPath();x.moveTo(0,y(v));x.lineTo(W-pr,y(v));x.stroke();x.setLineDash([]);x.fillText(n+" "+f2(v),W-pr+4,y(v)+4)})}
+addEventListener("resize",()=>{const s=D&&D.stocks.find(x=>x.name==sel);if(s&&$("#cv"))chart(s)});
+</script></body></html>
